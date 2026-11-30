@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import PanelMessage from '../../components/admin/PanelMessage'
 import PostulacionDetail, { PostulacionDetailSkeleton } from '../../components/admin/PostulacionDetail'
 import { MODULOS, RUTAS_POSTULACIONES } from '../../config/rutasPanel'
+import { useAnalizarPostulacion } from '../../hooks/useAnalizarPostulacion'
 import { usePermiso } from '../../hooks/usePermiso'
 import { usePostulacion } from '../../hooks/usePostulacion'
 import { useToast } from '../../hooks/useToast'
@@ -17,6 +18,8 @@ import { getErrorEstadoPostulacion, getEstadoPostulacion } from '../../utils/pos
  * el contacto, el mensaje y el CV. Con edición en Postulaciones, el estado se cambia desde un selector
  * (PATCH /postulaciones/:id/estado): el nuevo se ve al momento, el selector se bloquea mientras se guarda y, si falla,
  * vuelve al anterior con el error en un aviso. La bandeja vuelve a pedir al montarse, así que al volver ya lo muestra.
+ * El bloque "Análisis con IA" muestra el puntaje, el resumen y la justificación; con edición, el CV se (re)analiza
+ * (POST /postulaciones/:id/analizar) y el resultado se ve en el bloque sin recargar (useAnalizarPostulacion).
  * "Volver a la bandeja" vuelve con los filtros con los que se abrió (llegan en el state del enlace); si se entró
  * directo por URL, a la bandeja sin filtros (no se usa navigate(-1), que sacaría de la app).
  * Un id inexistente (404) o que no es un número (400) muestra "Postulación no encontrada"
@@ -28,6 +31,7 @@ export default function ApplicationDetailPage() {
   const { showToast } = useToast()
   const { status, postulacion, retry, actualizar } = usePostulacion(id)
   const [isSavingEstado, setIsSavingEstado] = useState(false)
+  const { analizar, analizando } = useAnalizarPostulacion({ postulacionId: postulacion?.id ?? null, actualizar })
 
   const listado = typeof state?.listado === 'string' ? state.listado : ''
   const volverHref = `${RUTAS_POSTULACIONES.bandeja}${listado}`
@@ -106,6 +110,8 @@ export default function ApplicationDetailPage() {
         canEdit={puedeEditar}
         onCambiarEstado={onCambiarEstado}
         isSavingEstado={isSavingEstado}
+        analizando={analizando(postulacion.id)}
+        onAnalizar={() => analizar(postulacion.id)}
       />
     )
   }
