@@ -1,4 +1,5 @@
 import { CircleAlert, History } from 'lucide-react'
+import { getErrorAnalisisIa } from '../../utils/erroresIa'
 import { getAfinidad } from '../../utils/postulaciones'
 import GloboDetalle from './GloboDetalle'
 
@@ -15,7 +16,8 @@ const TEXTO_DESACTUALIZADO =
  * - Puntaje: el número con el color de su franja (verde 70 a 100, ámbar 40 a 69, gris 0 a 39). La franja también se
  *   lee en texto para lectores de pantalla.
  * - Desactualizado: badge al lado del puntaje (no lo reemplaza), con el motivo en un globo.
- * - No se pudo analizar: rojo, con el `error_detalle` del back en un globo (mouse o toque). Gana sobre desactualizado
+ * - No se pudo analizar: rojo, con el motivo en un globo (mouse o toque), en palabras simples: el `error_detalle` del
+ *   back puede traer el mensaje crudo de la IA (getErrorAnalisisIa lo traduce). Gana sobre desactualizado
  * @param {{ postulacion: Postulacion }} props
  */
 export default function AfinidadBadge({ postulacion }) {
@@ -35,7 +37,7 @@ export default function AfinidadBadge({ postulacion }) {
     return (
       <GloboDetalle
         titulo="Por qué no se pudo analizar"
-        texto={afinidad.detalle?.trim() || 'La IA no informó el motivo.'}
+        texto={getErrorAnalisisIa(afinidad.detalle).mensaje}
         ariaLabel="No se pudo analizar: ver el detalle"
         alinear="izquierda"
       >

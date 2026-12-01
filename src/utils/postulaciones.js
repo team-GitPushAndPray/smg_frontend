@@ -1,7 +1,11 @@
 import { formatFechaChecklist } from './historial'
 import { getErrorGenerico } from './usuarios'
 
-/** @import { EstadoPostulacion, OrdenPostulaciones, Postulacion } from '../types/postulaciones' */
+/**
+ * @import {
+ *   AnalisisPostulacion, EstadoAnalisis, EstadoPostulacion, OrdenPostulaciones, Postulacion,
+ * } from '../types/postulaciones'
+ */
 
 /*
  * Reglas del formulario de postulación ("Trabajá con nosotros"), espejo de las del back.
@@ -246,25 +250,25 @@ export function esOrdenPostulaciones(orden) {
 const FRANJAS_AFINIDAD = Object.freeze([
   {
     minimo: 70,
-    label: 'Afinidad alta',
+    label: 'Muy afín',
     className: 'bg-ok-50 text-ok-700 ring-1 ring-ok-700/20 ring-inset dark:bg-ok-300/15 dark:text-ok-300 dark:ring-ok-300/25',
   },
   {
     minimo: 40,
-    label: 'Afinidad media',
+    label: 'Afinidad parcial',
     className:
       'bg-warn-100 text-warn-800 ring-1 ring-warn-800/15 ring-inset dark:bg-warn-400/15 dark:text-warn-300 dark:ring-warn-300/25',
   },
   {
     minimo: 0,
-    label: 'Afinidad baja',
+    label: 'Poco afín',
     className: 'bg-black/5 text-neutral-700 dark:bg-white/10 dark:text-neutral-300',
   },
 ])
 
 /**
- * Franja de un puntaje de afinidad (0 a 100): su etiqueta ("Afinidad alta") y el color del badge. La usan la bandeja
- * y el top del resumen de la vacante
+ * Franja de un puntaje de afinidad (0 a 100): su etiqueta ("Muy afín") y el color del badge. La usan la bandeja, el
+ * top del resumen de la vacante y el bloque de IA de la ficha
  * @param {number} puntaje
  */
 export function getFranjaAfinidad(puntaje) {
@@ -319,4 +323,43 @@ export function getResumenAnalisis({ procesadas, conError, cancelado }) {
 export function getErrorAnalisisPendientes(error) {
   const generico = getErrorGenerico(error)
   return generico && `No pudimos empezar el análisis. ${generico}`
+}
+
+/*
+ * Bloque "Análisis con IA" de la ficha. POST /postulaciones/:id/analizar responde el registro del análisis tal cual
+ * quedó guardado (con campos internos y sin `desactualizado`): se lo lleva a la forma de `postulacion.analisis`.
+ * Recién analizado no puede estar desactualizado (se analizó con los requisitos vigentes)
+ */
+
+/**
+ * @param {Partial<AnalisisPostulacion> & { estado: EstadoAnalisis }} registro
+ * @returns {AnalisisPostulacion}
+ */
+export function getAnalisisGuardado(registro) {
+  return {
+    estado: registro.estado,
+    puntaje: registro.puntaje ?? null,
+    resumen_experiencia: registro.resumen_experiencia ?? null,
+    justificacion: registro.justificacion ?? null,
+    error_detalle: registro.error_detalle ?? null,
+    modelo: registro.modelo ?? null,
+    analizado_en: registro.analizado_en ?? null,
+    desactualizado: false,
+  }
+}
+
+/*
+ * Mensaje simple para un "Analizar" cuyo pedido falló (un análisis en ERROR no es esto: el back responde 200 con el
+ * motivo, que traduce getErrorAnalisisIa). Sin conexión, o con el back caído o cortado por tiempo (502, 503 y 504, que
+ * apiFetch trata como error de red), se dice eso y no un "algo salió mal". null si ya lo avisó apiFetch: 401 cierra
+ * la sesión y 403 muestra su propio aviso
+ */
+export function getErrorAnalizarPostulacion(error) {
+  if (error.status === 404) return 'Esta postulación ya no existe. Volvé a la bandeja.'
+  if (error.status === 0) return 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.'
+  if ([502, 503, 504].includes(error.status)) {
+    return 'El servidor no respondió a tiempo y el CV no se analizó. Intentá de nuevo en unos minutos.'
+  }
+  const generico = getErrorGenerico(error)
+  return generico && `No pudimos analizar el CV. ${generico}`
 }
