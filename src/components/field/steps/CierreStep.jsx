@@ -1,7 +1,9 @@
-import { ChevronRight, CircleAlert, TriangleAlert } from 'lucide-react'
+import { ChevronRight, CircleAlert, Mic, Square, TriangleAlert } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { useChecklist } from '../../../hooks/useChecklist'
+import { useDictado } from '../../../hooks/useDictado'
 import {
+  agregarDictado,
   getAyudaObservaciones,
   getItemsAnormales,
   LARGO_NOMBRE,
@@ -73,6 +75,8 @@ function NombreInput({ ref, label, autoComplete, enterKeyHint, onEnter, value, o
  * Último paso: observaciones (opcionales), fotos y quién hizo la revisión. Si hay ítems Anormales y las observaciones
  * están vacías, un aviso pide contar qué les pasa, sin frenar. Sin la foto o sin nombre y apellido no se avanza.
  * Si el responsable ya se sabe (el usuario de la sesión, en un alquiler), no se pide.
+ * Las observaciones también se pueden dictar con la voz, si el navegador lo permite: cada frase se suma en un
+ * renglón nuevo y se puede corregir a mano.
  * Los datos van al borrador; las fotos quedan solo en memoria (si se retoma un borrador, se piden de nuevo).
  * El botón lleva a la revisión, desde donde se envía
  */
@@ -84,6 +88,9 @@ export default function CierreStep({ header }) {
   const contadorId = useId()
   const responsableId = useId()
   const apellidoRef = useRef(null)
+  const dictado = useDictado((texto) =>
+    actualizarDatos({ observaciones: agregarDictado(datos.observaciones, texto) }),
+  )
 
   const anormales = getItemsAnormales(opcion?.items ?? [], datos.respuestas)
   const mostrarAviso = anormales.length > 0 && datos.observaciones.trim() === ''
@@ -119,9 +126,45 @@ export default function CierreStep({ header }) {
           aria-describedby={`${ayudaId} ${contadorId}`}
           className="campo-input block resize-y py-3"
         />
-        <p id={contadorId} className="self-end text-neutral-700 tabular-nums">
-          {datos.observaciones.length}/{MAX_OBSERVACIONES}
-        </p>
+        <div className="flex items-center gap-3">
+          {dictado.soportado && (
+            <button
+              type="button"
+              onClick={dictado.escuchando ? dictado.detener : dictado.empezar}
+              data-escuchando={dictado.escuchando || undefined}
+              className="campo-dictar"
+            >
+              {dictado.escuchando ? (
+                <Square size={18} strokeWidth={2} fill="currentColor" aria-hidden="true" />
+              ) : (
+                <Mic size={22} strokeWidth={2} aria-hidden="true" />
+              )}
+              {dictado.escuchando ? 'Detener' : 'Dictar'}
+            </button>
+          )}
+          <p id={contadorId} className="ml-auto text-neutral-700 tabular-nums">
+            {datos.observaciones.length}/{MAX_OBSERVACIONES}
+          </p>
+        </div>
+
+        {/* Mientras escucha muestra lo que va entendiendo; al terminar la frase, pasa al campo */}
+        <div aria-live="polite" className="empty:hidden">
+          {dictado.escuchando && (
+            <p className="flex items-start gap-2 font-medium text-brand-700">
+              <Mic size={22} strokeWidth={2} aria-hidden="true" className="mt-px shrink-0 motion-safe:animate-pulse" />
+              Escuchando… Al terminar, tocá "Detener".
+            </p>
+          )}
+          {!dictado.escuchando && dictado.error && (
+            <p className="flex items-start gap-2 font-medium text-brand-700">
+              <CircleAlert size={22} strokeWidth={2} aria-hidden="true" className="mt-px shrink-0" />
+              {dictado.error}
+            </p>
+          )}
+        </div>
+        {dictado.escuchando && dictado.parcial && (
+          <p className="text-pretty text-neutral-700 italic">{dictado.parcial}</p>
+        )}
 
         {mostrarAviso && (
           <p role="status" className="campo-card flex items-start gap-3 border-brand-200 bg-brand-50 p-4 text-pretty">

@@ -446,6 +446,18 @@
   @apply interactive flex min-h-14 w-full items-center justify-center gap-2 rounded-control border-2 border-neutral-300 bg-white px-5 text-lg font-semibold text-black hover:border-neutral-400;
 }
 
+/*
+ * Dictar las observaciones con la voz: botón compacto junto al contador. Mientras escucha se rellena de rojo
+ * y pasa a decir "Detener", así no depende solo del color
+ */
+@utility campo-dictar {
+  @apply interactive inline-flex min-h-12 items-center justify-center gap-2 rounded-control border-2 border-neutral-300 bg-white px-4 font-semibold text-black hover:border-neutral-400;
+
+  &[data-escuchando] {
+    @apply border-brand-700 bg-brand-700 text-white hover:border-brand-800 hover:bg-brand-800;
+  }
+}
+
 /* Opción grande que se elige con un toque (tipo de revisión) */
 @utility campo-option {
   @apply interactive campo-card flex min-h-18 w-full items-center gap-4 px-4 py-3 text-left hover:border-brand-700;
