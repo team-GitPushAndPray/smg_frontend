@@ -162,6 +162,15 @@ export function getAyudaObservaciones(tipo) {
   return tipo === 'MANTENIMIENTO' ? 'Tareas realizadas o a realizar, una por línea' : '¿Algo para destacar?'
 }
 
+// Suma lo dictado por voz a las observaciones: en un renglón nuevo, con mayúscula inicial y sin pasarse del máximo
+export function agregarDictado(observaciones, dictado) {
+  const texto = dictado.trim()
+  if (texto === '') return observaciones
+  const frase = texto.charAt(0).toLocaleUpperCase('es') + texto.slice(1)
+  const previo = observaciones.trimEnd()
+  return (previo === '' ? frase : `${previo}\n${frase}`).slice(0, MAX_OBSERVACIONES)
+}
+
 export const LARGO_NOMBRE = Object.freeze({ min: 2, max: 60 })
 
 // Nombre o apellido del responsable: 'vacio', 'corto', 'largo' u 'ok' (sin contar los espacios de los bordes)

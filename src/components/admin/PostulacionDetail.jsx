@@ -1,10 +1,11 @@
-import { Download, FileText, Mail, MessageCircle } from 'lucide-react'
+import { ExternalLink, FileText, Mail, MessageCircle } from 'lucide-react'
 import {
   formatFechaHoraPostulacion,
   getMailtoPostulacion,
   getNombrePostulante,
 } from '../../utils/postulaciones'
 import { getWhatsappUrl } from '../../utils/vendedores'
+import AnalisisIaPostulacion from './AnalisisIaPostulacion'
 import EstadoPostulacionBadge from './EstadoPostulacionBadge'
 import EstadoPostulacionSelect from './EstadoPostulacionSelect'
 import PermissionBadge from './PermissionBadge'
@@ -13,7 +14,7 @@ import PermissionBadge from './PermissionBadge'
 
 const skeletonBar = 'animate-pulse rounded-control bg-black/5 dark:bg-white/10'
 const sectionClass = 'glass flex flex-col gap-5 p-6 sm:p-8'
-// Columna principal flexible y una lateral fija para el CV (y, en M14, el puntaje y el resumen de la IA)
+// Columna principal flexible y una lateral fija para el análisis con IA y el CV
 const layoutClass = 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]'
 
 const textStrong = 'text-black dark:text-white'
@@ -50,17 +51,28 @@ function Contacto({ label, value, href, external = false, action, actionLabel, i
 
 /**
  * Ficha de un postulante: encabezado con el nombre, la vacante y la fecha; contacto (el email abre el correo con el
- * asunto cargado y el teléfono, WhatsApp); el mensaje, si lo dejó; y el CV, que se abre en otra pestaña.
+ * asunto cargado y el teléfono, WhatsApp); el mensaje, si lo dejó; y, en la columna lateral, el análisis con IA
+ * (puntaje, resumen y justificación) con el CV debajo, que se abre en otra pestaña.
  * Con `canEdit`, el estado se cambia desde un selector en el encabezado (`onCambiarEstado`, deshabilitado mientras
- * `isSavingEstado`); sin edición se ve solo el badge del estado, con "Solo lectura"
+ * `isSavingEstado`) y el CV se puede (re)analizar (`onAnalizar`, con `analizando` mientras tanto); sin edición se ve
+ * solo el badge del estado, con "Solo lectura", y el análisis sin botones. El estado y el análisis van separados
  * @param {{
  *   postulacion: Postulacion,
  *   canEdit: boolean,
  *   onCambiarEstado: (estado: EstadoPostulacion) => void,
  *   isSavingEstado: boolean,
+ *   analizando: boolean,
+ *   onAnalizar: () => void,
  * }} props
  */
-export default function PostulacionDetail({ postulacion, canEdit, onCambiarEstado, isSavingEstado }) {
+export default function PostulacionDetail({
+  postulacion,
+  canEdit,
+  onCambiarEstado,
+  isSavingEstado,
+  analizando,
+  onAnalizar,
+}) {
   const { vacante } = postulacion
   const nombre = getNombrePostulante(postulacion)
   const telefono = postulacion.telefono.trim()
@@ -141,6 +153,13 @@ export default function PostulacionDetail({ postulacion, canEdit, onCambiarEstad
         </div>
 
         <div className="flex flex-col gap-6">
+          <AnalisisIaPostulacion
+            postulacion={postulacion}
+            canEdit={canEdit}
+            analizando={analizando}
+            onAnalizar={onAnalizar}
+          />
+
           <section aria-labelledby="cv-postulante" className={`${sectionClass} gap-4`}>
             <div className="flex items-center gap-3">
               <span className="icon-badge">
@@ -158,16 +177,14 @@ export default function PostulacionDetail({ postulacion, canEdit, onCambiarEstad
               href={postulacion.cv_url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Descargar CV de ${nombre}: ${postulacion.cv_nombre_original} (se abre en otra pestaña)`}
+              aria-label={`Ver CV de ${nombre}: ${postulacion.cv_nombre_original} (se abre en otra pestaña)`}
               className="btn-primary w-full"
             >
-              <Download size={18} strokeWidth={1.75} aria-hidden="true" />
-              Descargar CV
+              <ExternalLink size={18} strokeWidth={1.75} aria-hidden="true" />
+              Ver CV
             </a>
             <p className={`text-sm text-pretty ${textMuted}`}>Se abre en una pestaña nueva, en el visor de PDF.</p>
           </section>
-
-          {/* M14: acá va el bloque del puntaje y el resumen de la IA. Por ahora queda vacío */}
         </div>
       </div>
     </div>
@@ -196,10 +213,18 @@ export function PostulacionDetailSkeleton() {
             </div>
           ))}
         </div>
-        <div className={sectionClass}>
-          <span className={`h-6 w-32 ${skeletonBar}`} />
-          <span className={`h-4 w-4/5 ${skeletonBar}`} />
-          <span className={`h-11 w-full ${skeletonBar}`} />
+        <div className="flex flex-col gap-6">
+          <div className={sectionClass}>
+            <span className={`h-6 w-40 ${skeletonBar}`} />
+            <span className={`h-16 w-44 ${skeletonBar}`} />
+            <span className={`h-4 w-full ${skeletonBar}`} />
+            <span className={`h-4 w-4/5 ${skeletonBar}`} />
+          </div>
+          <div className={sectionClass}>
+            <span className={`h-6 w-32 ${skeletonBar}`} />
+            <span className={`h-4 w-4/5 ${skeletonBar}`} />
+            <span className={`h-11 w-full ${skeletonBar}`} />
+          </div>
         </div>
       </div>
     </div>

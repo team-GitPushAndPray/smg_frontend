@@ -1,7 +1,11 @@
 import { formatFechaChecklist } from './historial'
 import { getErrorGenerico } from './usuarios'
 
-/** @import { EstadoPostulacion, Postulacion } from '../types/postulaciones' */
+/**
+ * @import {
+ *   AnalisisPostulacion, EstadoAnalisis, EstadoPostulacion, OrdenPostulaciones, Postulacion,
+ * } from '../types/postulaciones'
+ */
 
 /*
  * Reglas del formulario de postulación ("Trabajá con nosotros"), espejo de las del back.
@@ -52,6 +56,8 @@ function validarTexto(valor, { requerido, maximo, vacio, largo }) {
   return undefined
 }
 
+const MENSAJE_CONSENTIMIENTO = 'Para postularte tenés que aceptar el uso de tus datos.'
+
 /*
  * Errores por campo, en el orden en que aparecen en el formulario (el foco va al primero).
  * `datos` ya viene con trim (getDatosPostulacion)
@@ -89,7 +95,7 @@ export function validarPostulacion(datos, { cv, consentimiento }) {
       largo: `El mensaje puede tener hasta ${LIMITES.mensaje} caracteres.`,
     }),
     cv: validarCv(cv),
-    consentimiento: consentimiento ? undefined : 'Para postularte tenés que aceptar el uso de tus datos.',
+    consentimiento: consentimiento ? undefined : MENSAJE_CONSENTIMIENTO,
   }
   return Object.fromEntries(Object.entries(errors).filter(([, error]) => error))
 }
@@ -110,9 +116,11 @@ const ERROR_GENERICO = 'No pudimos enviar tu postulación. Revisá tu conexión 
  * Traduce el error del envío a un mensaje simple, sin texto técnico del back. Devuelve:
  * - { vacanteCerrada: true }: la vacante ya no está activa (la desactivaron mientras se completaba el formulario).
  * - { campo: 'cv', mensaje }: el CV no pasó la validación del back (no es un PDF real o pesa más de 4 MB).
+ * - { campo: 'consentimiento', mensaje }: el back no recibió la aceptación del uso de datos (`acepta_tratamiento`);
+ *   el mensaje es el que devuelve el back.
  * - { mensaje }: cualquier otro caso, para mostrar arriba del botón de enviar.
  * En los 400, Nest manda `message` como lista si falló la validación del DTO y como texto si lo lanzó el servicio
- * (vacante inactiva, PDF inválido): solo el texto se usa para distinguir el motivo
+ * (vacante inactiva, PDF inválido). El consentimiento se reconoce en la lista; el resto de los motivos, solo en el texto
  */
 export function getErrorPostulacion(error) {
   if (error.status === 413) {
@@ -121,6 +129,15 @@ export function getErrorPostulacion(error) {
   if (error.status !== 400) return { mensaje: ERROR_GENERICO }
 
   const message = error.data?.message
+  const mensajes = Array.isArray(message) ? message : [message]
+  const consentimiento = mensajes.find(
+    (m) => typeof m === 'string' && /aceptar el uso de tus datos|acepta_tratamiento/i.test(m),
+  )
+  if (consentimiento) {
+    // Se muestra el texto del back; si viniera el técnico (con el nombre del campo), el del front
+    const mensaje = /acepta_tratamiento/i.test(consentimiento) ? MENSAJE_CONSENTIMIENTO : consentimiento
+    return { campo: 'consentimiento', mensaje }
+  }
   if (typeof message === 'string') {
     if (/vacante/i.test(message)) return { vacanteCerrada: true }
     if (/pdf|archivo|cv/i.test(message)) {
@@ -202,4 +219,147 @@ export function getErrorEstadoPostulacion(error) {
   if (error.status === 400) return 'No pudimos cambiar el estado. Recargá la página e intentá de nuevo.'
   const generico = getErrorGenerico(error)
   return generico && `No pudimos cambiar el estado. ${generico}`
+}
+
+/*
+ * Orden de la bandeja, con la clave tal cual la espera el back (?orden=). El primero es el de por defecto: no se
+ * escribe en la URL. "Mayor afinidad" es el ranking por puntaje y solo tiene sentido dentro de una vacante
+ */
+export const ORDENES_POSTULACIONES = Object.freeze([
+  { id: 'recientes', label: 'Ordenar por: Más recientes' },
+  { id: 'afinidad', label: 'Ordenar por: Mayor afinidad' },
+])
+
+export const ORDEN_POR_DEFECTO = ORDENES_POSTULACIONES[0].id
+
+/**
+ * @param {string | null} orden
+ * @returns {orden is OrdenPostulaciones}
+ */
+export function esOrdenPostulaciones(orden) {
+  return ORDENES_POSTULACIONES.some(({ id }) => id === orden)
+}
+
+/*
+ * Franjas del puntaje de afinidad (0 a 100), de la más alta a la más baja. Siguen la escala del prompt del back
+ * (70 a 89: cumple los requisitos centrales; 40 a 69: cumple una parte; 0 a 39: el perfil no está relacionado).
+ * Usan el verde y el ámbar de estado de index.css (no son acentos) y gris para la más baja; el número siempre va
+ * escrito, así que el color nunca es lo único que informa. ok-700 sobre ok-50 y warn-800 sobre warn-100 pasan AA en
+ * claro; ok-300 y warn-300 sobre su tinte, en oscuro
+ */
+const FRANJAS_AFINIDAD = Object.freeze([
+  {
+    minimo: 70,
+    label: 'Muy afín',
+    className: 'bg-ok-50 text-ok-700 ring-1 ring-ok-700/20 ring-inset dark:bg-ok-300/15 dark:text-ok-300 dark:ring-ok-300/25',
+  },
+  {
+    minimo: 40,
+    label: 'Afinidad parcial',
+    className:
+      'bg-warn-100 text-warn-800 ring-1 ring-warn-800/15 ring-inset dark:bg-warn-400/15 dark:text-warn-300 dark:ring-warn-300/25',
+  },
+  {
+    minimo: 0,
+    label: 'Poco afín',
+    className: 'bg-black/5 text-neutral-700 dark:bg-white/10 dark:text-neutral-300',
+  },
+])
+
+/**
+ * Franja de un puntaje de afinidad (0 a 100): su etiqueta ("Muy afín") y el color del badge. La usan la bandeja, el
+ * top del resumen de la vacante y el bloque de IA de la ficha
+ * @param {number} puntaje
+ */
+export function getFranjaAfinidad(puntaje) {
+  return FRANJAS_AFINIDAD.find(({ minimo }) => puntaje >= minimo) ?? FRANJAS_AFINIDAD.at(-1)
+}
+
+/**
+ * Cómo se muestra el análisis con IA de una postulación en la bandeja:
+ * - { tipo: 'sin-analizar' }: PENDIENTE o sin registro de análisis.
+ * - { tipo: 'error', detalle }: ERROR, con el `error_detalle` del back. Gana sobre "desactualizado": no hay puntaje.
+ * - { tipo: 'puntaje', puntaje, franja, desactualizado }: COMPLETADO; `desactualizado` (cambiaron los requisitos de la
+ *   vacante después del análisis) se muestra junto al puntaje, no lo reemplaza.
+ * Un COMPLETADO sin puntaje (no debería pasar) o un estado que el front no conoce se toman como sin analizar
+ * @param {Postulacion} postulacion
+ */
+export function getAfinidad(postulacion) {
+  const analisis = postulacion.analisis
+  if (analisis?.estado === 'ERROR') return { tipo: 'error', detalle: analisis.error_detalle }
+  if (analisis?.estado === 'COMPLETADO' && typeof analisis.puntaje === 'number') {
+    const franja = getFranjaAfinidad(analisis.puntaje)
+    return { tipo: 'puntaje', puntaje: analisis.puntaje, franja, desactualizado: analisis.desactualizado === true }
+  }
+  return { tipo: 'sin-analizar' }
+}
+
+/**
+ * Si "Analizar pendientes" tiene que (volver a) analizarla: sin analizar, con error o con un análisis desactualizado
+ * @param {Postulacion} postulacion
+ */
+export function necesitaAnalisis(postulacion) {
+  const afinidad = getAfinidad(postulacion)
+  return afinidad.tipo !== 'puntaje' || afinidad.desactualizado
+}
+
+// Puestos del ranking que se destacan en la bandeja
+export const PUESTOS_DESTACADOS = 3
+
+/*
+ * Resultado del lote de "Analizar pendientes" para el aviso final: "15 analizadas · 2 con error". Las que volvieron
+ * con error también cuentan como analizadas (se procesaron). Si se canceló, se aclara
+ */
+export function getResumenAnalisis({ procesadas, conError, cancelado }) {
+  const analizadas = `${procesadas} ${procesadas === 1 ? 'analizada' : 'analizadas'}`
+  const resumen = conError > 0 ? `${analizadas} · ${conError} con error` : analizadas
+  return cancelado ? `Análisis cancelado: ${resumen}` : resumen
+}
+
+/*
+ * Mensaje simple para cuando no se pudo armar la lista de "Analizar pendientes" (el pedido de las postulaciones de la
+ * vacante falló). null si ya lo avisó apiFetch: 401 cierra la sesión y 403 muestra su propio aviso
+ */
+export function getErrorAnalisisPendientes(error) {
+  const generico = getErrorGenerico(error)
+  return generico && `No pudimos empezar el análisis. ${generico}`
+}
+
+/*
+ * Bloque "Análisis con IA" de la ficha. POST /postulaciones/:id/analizar responde el registro del análisis tal cual
+ * quedó guardado (con campos internos y sin `desactualizado`): se lo lleva a la forma de `postulacion.analisis`.
+ * Recién analizado no puede estar desactualizado (se analizó con los requisitos vigentes)
+ */
+
+/**
+ * @param {Partial<AnalisisPostulacion> & { estado: EstadoAnalisis }} registro
+ * @returns {AnalisisPostulacion}
+ */
+export function getAnalisisGuardado(registro) {
+  return {
+    estado: registro.estado,
+    puntaje: registro.puntaje ?? null,
+    resumen_experiencia: registro.resumen_experiencia ?? null,
+    justificacion: registro.justificacion ?? null,
+    error_detalle: registro.error_detalle ?? null,
+    modelo: registro.modelo ?? null,
+    analizado_en: registro.analizado_en ?? null,
+    desactualizado: false,
+  }
+}
+
+/*
+ * Mensaje simple para un "Analizar" cuyo pedido falló (un análisis en ERROR no es esto: el back responde 200 con el
+ * motivo, que traduce getErrorAnalisisIa). Sin conexión, o con el back caído o cortado por tiempo (502, 503 y 504, que
+ * apiFetch trata como error de red), se dice eso y no un "algo salió mal". null si ya lo avisó apiFetch: 401 cierra
+ * la sesión y 403 muestra su propio aviso
+ */
+export function getErrorAnalizarPostulacion(error) {
+  if (error.status === 404) return 'Esta postulación ya no existe. Volvé a la bandeja.'
+  if (error.status === 0) return 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.'
+  if ([502, 503, 504].includes(error.status)) {
+    return 'El servidor no respondió a tiempo y el CV no se analizó. Intentá de nuevo en unos minutos.'
+  }
+  const generico = getErrorGenerico(error)
+  return generico && `No pudimos analizar el CV. ${generico}`
 }
