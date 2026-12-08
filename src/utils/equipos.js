@@ -190,3 +190,19 @@ export function getCategorias(equipos) {
 
   return [...categorias.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
+
+/*
+ * Foto de un equipo: lo mismo que acepta el back (PATCH /equipos/:id/foto). Se valida antes de enviarla para avisar
+ * sin esperar la respuesta. El límite es por Vercel, que no acepta pedidos de más de 4,5 MB
+ */
+export const FOTO_EQUIPO = Object.freeze({
+  formatos: ['image/jpeg', 'image/png', 'image/webp'],
+  maxBytes: 4 * 1024 * 1024,
+})
+
+// Mensaje de error de la foto elegida, o '' si se puede enviar
+export function validarFotoEquipo(archivo) {
+  if (!FOTO_EQUIPO.formatos.includes(archivo.type)) return 'La foto tiene que ser JPG, PNG o WEBP.'
+  if (archivo.size > FOTO_EQUIPO.maxBytes) return 'La foto pesa más de 4 MB. Elegí una más liviana.'
+  return ''
+}

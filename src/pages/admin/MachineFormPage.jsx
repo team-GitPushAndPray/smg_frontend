@@ -7,7 +7,7 @@ import { RUTAS_MAQUINAS } from '../../config/rutasPanel'
 import { useEquipo } from '../../hooks/useEquipo'
 import { useResumenAvisos } from '../../hooks/useResumenAvisos'
 import { useToast } from '../../hooks/useToast'
-import { crearEquipo, editarEquipo, obtenerEquipo } from '../../services/equiposService'
+import { crearEquipo, editarEquipo, obtenerEquipo, subirFotoEquipo } from '../../services/equiposService'
 import { getCambiosEquipo, getNombreEquipo } from '../../utils/equipos'
 
 const textMuted = 'text-neutral-600 dark:text-neutral-400'
@@ -47,14 +47,25 @@ function Encabezado({ title, children }) {
   )
 }
 
-// Al crear, avisa y lleva al detalle del equipo nuevo (reemplazando el alta en el historial)
+/*
+ * Al crear, avisa y lleva al detalle del equipo nuevo (reemplazando el alta en el historial).
+ * Si se eligió una foto, se sube después de crearlo: el back la recibe aparte, con el id. Si falla, el equipo ya
+ * quedó creado: se avisa y se va igual al detalle, donde se puede volver a subir
+ */
 function NewMachine() {
   const navigate = useNavigate()
   const { showToast } = useToast()
 
-  const crear = async (datos) => {
+  const crear = async (datos, { foto }) => {
     const creado = await crearEquipo(getBodyAlta(datos))
     showToast(`Se creó el equipo ${creado.codigoInterno}.`, { tipo: 'exito' })
+    if (foto) {
+      try {
+        await subirFotoEquipo(creado.id, foto)
+      } catch {
+        showToast('No se pudo subir la foto. Podés cargarla desde el detalle del equipo.')
+      }
+    }
     navigate(RUTAS_MAQUINAS.detalle(creado.id), { replace: true })
   }
 
