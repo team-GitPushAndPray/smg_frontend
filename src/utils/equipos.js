@@ -151,9 +151,10 @@ export function getErrorEquipo(error) {
 }
 
 /*
- * Datos de un equipo del catálogo listos para mostrar: tipo, marca, modelo y descripción.
+ * Datos de un equipo del catálogo listos para mostrar: tipo, marca, modelo, descripción y foto.
  * El modelo sale de la máquina o, si es un aditamento, del aditamento.
  * `nombre` junta tipo, marca y modelo para los mensajes ("Excavadora Komatsu PC210LC-10").
+ * `foto` es la URL de Cloudinary tal cual la guarda el back, o null si el equipo no tiene
  */
 export function describeEquipo(equipo) {
   const tipo = equipo.categoria?.nombre ?? 'Sin categoría'
@@ -167,6 +168,7 @@ export function describeEquipo(equipo) {
     nombre: [tipo, marca, modelo].filter(Boolean).join(' '),
     descripcion: equipo.descripcion?.trim() ?? '',
     esAditamento: !equipo.maquina && Boolean(equipo.aditamento),
+    foto: equipo.foto_url ?? null,
   }
 }
 
