@@ -2,15 +2,15 @@ import { CircleAlert, ImageUp, LoaderCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useToast } from '../../hooks/useToast'
 import { subirFotoEquipo } from '../../services/equiposService'
-import { FOTO_EQUIPO, getErrorEquipo, getNombreEquipo, validarFotoEquipo } from '../../utils/equipos'
+import { FOTO_EQUIPO, getErrorEquipo, getNombreEquipo, prepararFotoEquipo } from '../../utils/equipos'
 import EquipmentPhoto from '../public/EquipmentPhoto'
 
 const DADO_DE_BAJA = 'El equipo está dado de baja: ya no admite cambios.'
 
 /*
  * Bloque "Foto" del detalle de un equipo: la foto que se ve en el catálogo o, si no tiene, el ícono de su tipo.
- * Con `canEdit` suma "Subir foto" o "Cambiar foto". El archivo se valida antes de enviarlo (formato y tamaño) y,
- * al subirlo, `onSubida(equipo)` recibe el equipo que devuelve el back, con la foto nueva.
+ * Con `canEdit` suma "Subir foto" o "Cambiar foto". Acepta cualquier imagen: se comprime a JPEG antes de enviarla
+ * (prepararFotoEquipo) y, al subirla, `onSubida(equipo)` recibe el equipo que devuelve el back, con la foto nueva.
  * Un error de validación o de conexión se muestra debajo del botón. Un 409 (se dio de baja mientras tanto) o un 404
  * avisan y llaman a `onDesactualizado()` para volver a pedir el equipo. En 401 y 403 apiFetch ya avisó
  */
@@ -27,13 +27,15 @@ export default function EquipoFoto({ equipo, canEdit, onSubida, onDesactualizado
     event.target.value = ''
     if (!archivo) return
 
-    const validacion = validarFotoEquipo(archivo)
-    setError(validacion)
-    if (validacion) return
-
+    setError('')
     setIsSubiendo(true)
     try {
-      const actualizado = await subirFotoEquipo(equipo.id, archivo)
+      const { foto, error: errorFoto } = await prepararFotoEquipo(archivo)
+      if (errorFoto) {
+        setError(errorFoto)
+        return
+      }
+      const actualizado = await subirFotoEquipo(equipo.id, foto)
       showToast(tieneFoto ? 'Foto actualizada.' : 'Foto cargada.', { tipo: 'exito' })
       onSubida(actualizado)
     } catch (requestError) {
@@ -73,7 +75,7 @@ export default function EquipoFoto({ equipo, canEdit, onSubida, onDesactualizado
         {canEdit && (
           <div className="flex min-w-0 flex-col items-start gap-3">
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Es la que se ve en el catálogo. JPG, PNG o WEBP, hasta 4 MB.
+              Es la que se ve en el catálogo. Se ajusta el tamaño automáticamente al subirla.
             </p>
             <button
               type="button"
@@ -91,7 +93,7 @@ export default function EquipoFoto({ equipo, canEdit, onSubida, onDesactualizado
             <input
               ref={inputRef}
               type="file"
-              accept={FOTO_EQUIPO.formatos.join(',')}
+              accept={FOTO_EQUIPO.accept}
               hidden
               onChange={elegirArchivo}
             />

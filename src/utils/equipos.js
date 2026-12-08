@@ -1,6 +1,7 @@
 import { Ban, CircleCheck, KeyRound, Wrench } from 'lucide-react'
 import { cotizacion } from '../data/empresa'
 import { getFechaCertificacionInput } from './certificacion'
+import { comprimirImagen } from './imagenes'
 import { normalizeText } from './text'
 import { getErrorGenerico } from './usuarios'
 import { getWhatsappUrl } from './vendedores'
@@ -192,17 +193,28 @@ export function getCategorias(equipos) {
 }
 
 /*
- * Foto de un equipo: lo mismo que acepta el back (PATCH /equipos/:id/foto). Se valida antes de enviarla para avisar
- * sin esperar la respuesta. El límite es por Vercel, que no acepta pedidos de más de 4,5 MB
+ * Foto de un equipo. Se acepta cualquier imagen (también la HEIC del iPhone) y, antes de enviarla, se achica y se pasa
+ * a JPEG: el back (PATCH /equipos/:id/foto) solo acepta JPG, PNG o WEBP de hasta 4 MB, y Vercel no acepta pedidos de
+ * más de 4,5 MB. El lado mayor queda en 1600 px y el peso apunta a 1 MB, de sobra para el catálogo
  */
 export const FOTO_EQUIPO = Object.freeze({
-  formatos: ['image/jpeg', 'image/png', 'image/webp'],
+  accept: 'image/*',
   maxBytes: 4 * 1024 * 1024,
+  compresion: { ladoMayor: 1600, calidades: [0.8, 0.7, 0.6, 0.5], pesoObjetivo: 1024 * 1024 },
 })
 
-// Mensaje de error de la foto elegida, o '' si se puede enviar
-export function validarFotoEquipo(archivo) {
-  if (!FOTO_EQUIPO.formatos.includes(archivo.type)) return 'La foto tiene que ser JPG, PNG o WEBP.'
-  if (archivo.size > FOTO_EQUIPO.maxBytes) return 'La foto pesa más de 4 MB. Elegí una más liviana.'
-  return ''
+/*
+ * Prepara la foto elegida para subirla: devuelve `{ foto }` con el JPEG comprimido, o `{ error }` con el mensaje
+ * si el navegador no pudo leer la imagen o si, aun comprimida, supera el máximo del back
+ */
+export async function prepararFotoEquipo(archivo) {
+  const nombre = `${archivo.name.replace(/\.[^.]*$/, '') || 'foto'}.jpg`
+  let foto
+  try {
+    foto = await comprimirImagen(archivo, { ...FOTO_EQUIPO.compresion, nombre })
+  } catch {
+    return { error: 'No se pudo leer la imagen. Probá con otra foto.' }
+  }
+  if (foto.size > FOTO_EQUIPO.maxBytes) return { error: 'La foto pesa más de 4 MB. Elegí una más liviana.' }
+  return { foto }
 }

@@ -48,8 +48,9 @@ export function darDeBaja(id) {
 }
 
 /*
- * Foto del equipo (una sola: la nueva reemplaza a la anterior). `archivo` es el File elegido: JPG, PNG o WEBP de hasta
- * 4 MB (validarFotoEquipo en utils/equipos.js; si no, 400). Devuelve el equipo con su nueva `fotoUrl`
+ * Foto del equipo (una sola: la nueva reemplaza a la anterior). `archivo` es el JPEG ya comprimido por
+ * prepararFotoEquipo (utils/equipos.js): el back acepta JPG, PNG o WEBP de hasta 4 MB (si no, 400). Devuelve el
+ * equipo con su nueva `fotoUrl`
  */
 export function subirFotoEquipo(id, archivo) {
   const datos = new FormData()

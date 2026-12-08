@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useCategorias } from '../../hooks/useCategorias'
 import { useToast } from '../../hooks/useToast'
 import { getFechaCertificacionInput, validarFechaCertificacion } from '../../utils/certificacion'
-import { FOTO_EQUIPO, getErrorEquipo, TIPOS_EQUIPO, validarFotoEquipo } from '../../utils/equipos'
+import { FOTO_EQUIPO, getErrorEquipo, prepararFotoEquipo, TIPOS_EQUIPO } from '../../utils/equipos'
 import EquipmentPhoto from '../public/EquipmentPhoto'
 import { Field } from './FormField'
 
@@ -142,11 +142,13 @@ function Seccion({ id, title, description, children }) {
 
 /*
  * Foto opcional del alta: se elige acá y se sube después de crear el equipo (el back la recibe aparte, con el id).
- * Se valida al elegirla y se muestra una vista previa; sin foto, el ícono del tipo, como en el catálogo
+ * Acepta cualquier imagen: al elegirla se comprime a JPEG (prepararFotoEquipo) y se muestra una vista previa; sin foto,
+ * el ícono del tipo, como en el catálogo
  */
 function FotoAlta({ foto, onChange, esAditamento, disabled }) {
   const inputRef = useRef(null)
   const [error, setError] = useState('')
+  const [isProcesando, setIsProcesando] = useState(false)
   // La vista previa es una URL local del archivo: se libera al cambiarlo o al salir de la pantalla
   const [preview, setPreview] = useState(null)
   const previewRef = useRef(null)
@@ -160,14 +162,20 @@ function FotoAlta({ foto, onChange, esAditamento, disabled }) {
     onChange(archivo)
   }
 
-  const elegirArchivo = (event) => {
+  const elegirArchivo = async (event) => {
     const archivo = event.target.files?.[0]
     // Se limpia para que elegir de nuevo el mismo archivo vuelva a disparar el cambio
     event.target.value = ''
     if (!archivo) return
-    const validacion = validarFotoEquipo(archivo)
-    setError(validacion)
-    if (!validacion) cambiar(archivo)
+    setError('')
+    setIsProcesando(true)
+    try {
+      const { foto: comprimida, error: errorFoto } = await prepararFotoEquipo(archivo)
+      setError(errorFoto ?? '')
+      if (comprimida) cambiar(comprimida)
+    } finally {
+      setIsProcesando(false)
+    }
   }
 
   const quitar = () => {
@@ -187,11 +195,22 @@ function FotoAlta({ foto, onChange, esAditamento, disabled }) {
         />
       </div>
       <div className="flex min-w-0 flex-col items-start gap-3">
-        <p className={`text-sm ${textMuted}`}>JPG, PNG o WEBP, hasta 4 MB. También podés cargarla después.</p>
+        <p className={`text-sm ${textMuted}`}>
+          Se ajusta el tamaño automáticamente. También podés cargarla después.
+        </p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled} className="btn-tonal">
-            <ImageUp size={18} strokeWidth={1.75} aria-hidden="true" />
-            {foto ? 'Cambiar foto' : 'Elegir foto'}
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={disabled || isProcesando}
+            className="btn-tonal"
+          >
+            {isProcesando ? (
+              <LoaderCircle size={18} strokeWidth={1.75} aria-hidden="true" className="animate-spin" />
+            ) : (
+              <ImageUp size={18} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            {isProcesando ? 'Procesando…' : foto ? 'Cambiar foto' : 'Elegir foto'}
           </button>
           {foto && (
             <button
@@ -205,7 +224,7 @@ function FotoAlta({ foto, onChange, esAditamento, disabled }) {
             </button>
           )}
         </div>
-        <input ref={inputRef} type="file" accept={FOTO_EQUIPO.formatos.join(',')} hidden onChange={elegirArchivo} />
+        <input ref={inputRef} type="file" accept={FOTO_EQUIPO.accept} hidden onChange={elegirArchivo} />
         {error && (
           <div
             role="alert"
