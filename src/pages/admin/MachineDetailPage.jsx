@@ -13,12 +13,13 @@ import { obtenerEquipo } from '../../services/equiposService'
 /*
  * Detalle de un equipo del panel (/admin/maquinas/:id), activo o dado de baja. Después de actualizar horas,
  * cambiar el estado o dar de baja, el equipo se vuelve a pedir sin pasar por la carga (tras la baja se queda acá,
- * con el aviso de dado de baja). Las fotos todavía no forman parte de esta pantalla; el historial tiene la suya (MachineHistoryPage)
+ * con el aviso de dado de baja). Al subir la foto se muestra el equipo que devuelve el back, sin volver a pedirlo.
+ * Las fotos de los checklists no forman parte de esta pantalla; el historial tiene la suya (MachineHistoryPage)
  */
 export default function MachineDetailPage() {
   const { id } = useParams()
   const { puedeEditar } = usePermiso(MODULOS.MAQUINAS)
-  const { status, equipo, retry, reload } = useEquipo(id, obtenerEquipo)
+  const { status, equipo, retry, reload, actualizar } = useEquipo(id, obtenerEquipo)
   // Acción con modal abierta: { tipo: 'horas' | 'estado' | 'baja', equipo }
   const [accion, setAccion] = useState(null)
   // Equipo con el modal del QR abierto (lo ven todos, también sin edición), o null
@@ -77,6 +78,8 @@ export default function MachineDetailPage() {
         onActualizarHoras={abrir('horas')}
         onCambiarEstado={abrir('estado')}
         onDarDeBaja={abrir('baja')}
+        onFotoSubida={actualizar}
+        onDesactualizado={reload}
       />
     )
   }

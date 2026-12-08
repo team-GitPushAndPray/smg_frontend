@@ -46,3 +46,13 @@ export function cambiarEstado(id, estado) {
 export function darDeBaja(id) {
   return apiFetch(`/equipos/${id}`, { method: 'DELETE' })
 }
+
+/*
+ * Foto del equipo (una sola: la nueva reemplaza a la anterior). `archivo` es el File elegido: JPG, PNG o WEBP de hasta
+ * 4 MB (validarFotoEquipo en utils/equipos.js; si no, 400). Devuelve el equipo con su nueva `fotoUrl`
+ */
+export function subirFotoEquipo(id, archivo) {
+  const datos = new FormData()
+  datos.append('foto', archivo)
+  return apiFetch(`/equipos/${id}/foto`, { method: 'PATCH', body: datos })
+}

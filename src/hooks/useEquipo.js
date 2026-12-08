@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
  * u obtenerEquipo (panel). Tiene que ser la función importada del service, no una creada en el render.
  * `status` es 'loading', 'success', 'not-found' (404: no existe o, en el catálogo, ya no está disponible) o 'error';
  * `retry` vuelve a pedirlo. `reload` lo vuelve a pedir sin pasar por 'loading' (después de modificarlo): mientras
- * tanto se sigue viendo el que estaba y, si falla, se lo conserva.
+ * tanto se sigue viendo el que estaba y, si falla, se lo conserva. `actualizar(equipo)` muestra el equipo que ya
+ * devolvió el back al modificarlo (por ejemplo, al subir la foto), sin volver a pedirlo.
  * El resultado se guarda junto al id que lo pidió: al cambiar de equipo se ve 'loading' sin mostrar el anterior.
  */
 export function useEquipo(id, cargarEquipo) {
@@ -37,8 +38,12 @@ export function useEquipo(id, cargarEquipo) {
 
   const reload = () => setAttempt((value) => value + 1)
 
+  // Si mientras tanto se pasó a otro equipo, la respuesta del anterior se descarta
+  const actualizar = (equipo) =>
+    setResult((actual) => (actual.id === id ? { id, status: 'success', equipo } : actual))
+
   // Un id que no es un número no se le pide al back: no puede existir
-  if (!isValidId) return { status: 'not-found', equipo: null, retry, reload }
-  if (result.id !== id) return { status: 'loading', equipo: null, retry, reload }
-  return { status: result.status, equipo: result.equipo, retry, reload }
+  if (!isValidId) return { status: 'not-found', equipo: null, retry, reload, actualizar }
+  if (result.id !== id) return { status: 'loading', equipo: null, retry, reload, actualizar }
+  return { status: result.status, equipo: result.equipo, retry, reload, actualizar }
 }
