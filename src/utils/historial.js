@@ -145,6 +145,8 @@ export const TRANSFORMACION_FOTO = Object.freeze({
   ampliada: 'w_1600,c_limit,f_auto,q_auto',
   // Para imprimir: dos por fila en A4 (~9 cm de ancho), nítidas en papel sin pedir la original
   impresion: 'w_1000,c_limit,f_auto,q_auto',
+  // Tarjeta del catálogo público: ~400px de ancho en pantalla, al doble para pantallas de alta densidad
+  catalogo: 'w_800,c_limit,f_auto,q_auto',
 })
 
 /*
