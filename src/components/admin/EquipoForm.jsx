@@ -1,4 +1,4 @@
-import { ChevronDown, CircleAlert, ImageUp, LoaderCircle, RotateCw, X } from 'lucide-react'
+import { Camera, ChevronDown, CircleAlert, ImageUp, LoaderCircle, RotateCw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useCategorias } from '../../hooks/useCategorias'
@@ -143,11 +143,14 @@ function Seccion({ id, title, description, children }) {
 /*
  * Foto opcional del alta: se elige acá y se sube después de crear el equipo (el back la recibe aparte, con el id).
  * Acepta cualquier imagen: al elegirla se comprime a JPEG (prepararFotoEquipo) y se muestra una vista previa; sin foto,
- * el ícono del tipo, como en el catálogo
+ * el ícono del tipo, como en el catálogo. "Elegir foto" abre la galería o los archivos; "Sacar foto" abre directo la
+ * cámara trasera en el celular, como en los checklists (en la PC, donde no hay cámara, abre los archivos igual)
  */
 function FotoAlta({ foto, onChange, esAditamento, disabled }) {
   const inputRef = useRef(null)
+  const camaraRef = useRef(null)
   const [error, setError] = useState('')
+  // false, o 'archivo' / 'camara' según el botón que la cargó, para mostrar el "Procesando…" en ese
   const [isProcesando, setIsProcesando] = useState(false)
   // La vista previa es una URL local del archivo: se libera al cambiarlo o al salir de la pantalla
   const [preview, setPreview] = useState(null)
@@ -168,7 +171,7 @@ function FotoAlta({ foto, onChange, esAditamento, disabled }) {
     event.target.value = ''
     if (!archivo) return
     setError('')
-    setIsProcesando(true)
+    setIsProcesando(event.target === camaraRef.current ? 'camara' : 'archivo')
     try {
       const { foto: comprimida, error: errorFoto } = await prepararFotoEquipo(archivo)
       setError(errorFoto ?? '')
@@ -205,12 +208,25 @@ function FotoAlta({ foto, onChange, esAditamento, disabled }) {
             disabled={disabled || isProcesando}
             className="btn-tonal"
           >
-            {isProcesando ? (
+            {isProcesando === 'archivo' ? (
               <LoaderCircle size={18} strokeWidth={1.75} aria-hidden="true" className="animate-spin" />
             ) : (
               <ImageUp size={18} strokeWidth={1.75} aria-hidden="true" />
             )}
-            {isProcesando ? 'Procesando…' : foto ? 'Cambiar foto' : 'Elegir foto'}
+            {isProcesando === 'archivo' ? 'Procesando…' : foto ? 'Cambiar foto' : 'Elegir foto'}
+          </button>
+          <button
+            type="button"
+            onClick={() => camaraRef.current?.click()}
+            disabled={disabled || isProcesando}
+            className="btn-tonal"
+          >
+            {isProcesando === 'camara' ? (
+              <LoaderCircle size={18} strokeWidth={1.75} aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            {isProcesando === 'camara' ? 'Procesando…' : foto ? 'Sacar otra' : 'Sacar foto'}
           </button>
           {foto && (
             <button
@@ -225,6 +241,14 @@ function FotoAlta({ foto, onChange, esAditamento, disabled }) {
           )}
         </div>
         <input ref={inputRef} type="file" accept={FOTO_EQUIPO.accept} hidden onChange={elegirArchivo} />
+        <input
+          ref={camaraRef}
+          type="file"
+          accept={FOTO_EQUIPO.accept}
+          capture="environment"
+          hidden
+          onChange={elegirArchivo}
+        />
         {error && (
           <div
             role="alert"
