@@ -1,12 +1,14 @@
 /*
  * Errores del análisis de CV con IA, en palabras del usuario.
- * Cuando un análisis falla, el back responde 200 con `estado: 'ERROR'` y guarda el motivo en `error_detalle`. Ese
- * texto puede ser un mensaje propio del back ("La IA tardó demasiado en responder.") o, si el back no lo reconoce, el
- * mensaje crudo del proveedor de IA (Gemini), por ejemplo:
+ * Cuando un análisis falla, el back responde 200 con `estado: 'ERROR'` y guarda el motivo en `error_detalle`. Con
+ * Claude, el back siempre guarda un mensaje propio ("La IA está saturada en este momento.", "La cuenta de IA no tiene
+ * saldo.", etc.), que se reconoce por su frase.
+ * Los análisis viejos, hechos con Gemini, pueden tener además el mensaje crudo de Google, por ejemplo:
  *   {"error":{"code":503,"message":"This model is currently experiencing high demand…","status":"UNAVAILABLE"}}
- * Acá se lleva cualquiera de los dos a un mensaje claro y accionable. Se reconoce por el código HTTP o el `status` de
- * Google que trae el texto, o por las frases del back. Lo que no se reconoce queda como un error inesperado, con el
- * texto original como detalle técnico
+ * Esos se reconocen por el código HTTP o el `status` de Google que trae el texto. Esas reglas se mantienen mientras
+ * queden análisis de Gemini en ERROR en la base.
+ * Acá se lleva cualquiera de los dos a un mensaje claro y accionable. Lo que no se reconoce queda como un error
+ * inesperado, con el texto original como detalle técnico
  */
 
 const REINTENTAR = 'Intentá de nuevo en unos minutos.'
@@ -22,7 +24,7 @@ const CAUSAS = [
     mensaje: 'No pudimos abrir el CV del postulante para analizarlo. Revisá con "Ver CV" que el archivo abra.',
   },
   {
-    test: ({ texto }) => texto.includes('ia no configurada'),
+    test: ({ texto }) => texto.includes('ia no configurada') || texto.includes('no tiene saldo'),
     mensaje: `El análisis con IA no está disponible en este momento. ${AVISAR_ADMIN}`,
   },
   {
@@ -37,7 +39,9 @@ const CAUSAS = [
   },
   {
     test: ({ texto, codigo, status }) =>
-      codigo === 503 || status === 'UNAVAILABLE' || /overloaded|high demand|unavailable/.test(texto),
+      codigo === 503 ||
+      status === 'UNAVAILABLE' ||
+      /la ia está saturada|overloaded|high demand|unavailable/.test(texto),
     mensaje: `La IA está saturada por la demanda en este momento. ${REINTENTAR}`,
   },
   {
@@ -52,7 +56,10 @@ const CAUSAS = [
     mensaje: `El modelo de IA configurado no está disponible. ${AVISAR_ADMIN}`,
   },
   {
-    test: ({ codigo, status }) => codigo === 400 || ['INVALID_ARGUMENT', 'FAILED_PRECONDITION'].includes(status),
+    test: ({ texto, codigo, status }) =>
+      codigo === 400 ||
+      ['INVALID_ARGUMENT', 'FAILED_PRECONDITION'].includes(status) ||
+      texto.includes('la ia rechazó la consulta'),
     mensaje:
       'La IA no pudo leer el CV. Puede que el PDF esté dañado, protegido con contraseña o sea solo una imagen.',
   },
@@ -61,7 +68,8 @@ const CAUSAS = [
     mensaje: 'La IA devolvió una respuesta que no se pudo interpretar. Volvé a intentarlo.',
   },
   {
-    test: ({ texto }) => /fetch failed|econnreset|enotfound|etimedout|network|socket/.test(texto),
+    test: ({ texto }) =>
+      /no se pudo conectar con la ia|fetch failed|econnreset|enotfound|etimedout|network|socket/.test(texto),
     mensaje: `El servidor no pudo comunicarse con la IA. ${REINTENTAR}`,
   },
   {
@@ -81,6 +89,10 @@ const PROPIOS_DEL_BACK = [
   'se alcanzó el límite de consultas',
   'la ia devolvió una respuesta inválida',
   'error desconocido al analizar',
+  'la ia está saturada',
+  'no se pudo conectar con la ia',
+  'no tiene saldo',
+  'la ia rechazó la consulta',
 ]
 
 // Código HTTP ("code": 503, "status: 503", "got status: 503") y status de Google ("status": "UNAVAILABLE"), si vienen
