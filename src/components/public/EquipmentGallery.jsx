@@ -1,18 +1,21 @@
-import { Hammer, Tractor } from 'lucide-react'
+import EquipmentPhoto from './EquipmentPhoto'
 
 /*
- * Galería del detalle de un equipo.
- * Provisional: el back todavía no devuelve fotos, así que se muestra el ícono del tipo de equipo
- * (como en las tarjetas del catálogo). Cuando lleguen las imágenes, este componente las recibe y las muestra.
+ * Galería del detalle de un equipo: su foto o, si no tiene o no carga, el ícono del tipo de equipo
+ * (como en las tarjetas del catálogo). Por ahora hay una sola foto por equipo.
+ * La proporción va en el contenedor para que no se estire a la altura del panel de al lado
  */
-export default function EquipmentGallery({ esAditamento }) {
-  const Icon = esAditamento ? Hammer : Tractor
-
+export default function EquipmentGallery({ foto, nombre, esAditamento }) {
   return (
-    <div aria-hidden="true" className="glass grid aspect-4/3 place-items-center">
-      <span className="grid size-28 place-items-center rounded-card bg-brand-600/10 text-brand-700 sm:size-36 dark:bg-brand-500/15 dark:text-brand-400">
-        <Icon size={64} strokeWidth={1.25} />
-      </span>
+    <div className="glass aspect-4/3 overflow-hidden">
+      <EquipmentPhoto
+        key={foto}
+        foto={foto}
+        nombre={nombre}
+        esAditamento={esAditamento}
+        variante="detalle"
+        className="size-full"
+      />
     </div>
   )
 }

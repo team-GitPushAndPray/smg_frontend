@@ -22,13 +22,13 @@ function scrollToConsulta() {
  * el botón para cotizarlo por WhatsApp y el equipo comercial con el equipo ya escrito en cada mensaje.
  */
 export default function EquipmentDetail({ equipo }) {
-  const { tipo, marca, modelo, nombre, descripcion, esAditamento } = describeEquipo(equipo)
+  const { tipo, marca, modelo, nombre, descripcion, esAditamento, foto } = describeEquipo(equipo)
   const { hasEquipo } = useVendedores()
 
   return (
     <>
       <div className={layoutClass}>
-        <EquipmentGallery esAditamento={esAditamento} />
+        <EquipmentGallery foto={foto} nombre={nombre} esAditamento={esAditamento} />
 
         <div className={panelClass}>
           <div className="flex flex-col items-start gap-4">

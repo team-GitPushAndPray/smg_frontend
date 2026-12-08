@@ -131,6 +131,7 @@ export default function CatalogPage() {
                 marca={item.marca}
                 modelo={item.modelo}
                 esAditamento={item.esAditamento}
+                foto={item.foto}
               />
             ))}
           </ul>

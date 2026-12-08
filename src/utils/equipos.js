@@ -151,9 +151,10 @@ export function getErrorEquipo(error) {
 }
 
 /*
- * Datos de un equipo del catálogo listos para mostrar: tipo, marca, modelo y descripción.
+ * Datos de un equipo del catálogo listos para mostrar: tipo, marca, modelo, descripción y foto.
  * El modelo sale de la máquina o, si es un aditamento, del aditamento.
  * `nombre` junta tipo, marca y modelo para los mensajes ("Excavadora Komatsu PC210LC-10").
+ * `foto` es la URL de Cloudinary tal cual la guarda el back, o null si el equipo no tiene
  */
 export function describeEquipo(equipo) {
   const tipo = equipo.categoria?.nombre ?? 'Sin categoría'
@@ -167,6 +168,7 @@ export function describeEquipo(equipo) {
     nombre: [tipo, marca, modelo].filter(Boolean).join(' '),
     descripcion: equipo.descripcion?.trim() ?? '',
     esAditamento: !equipo.maquina && Boolean(equipo.aditamento),
+    foto: equipo.foto_url ?? null,
   }
 }
 
@@ -187,4 +189,20 @@ export function getCategorias(equipos) {
   }
 
   return [...categorias.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+/*
+ * Foto de un equipo: lo mismo que acepta el back (PATCH /equipos/:id/foto). Se valida antes de enviarla para avisar
+ * sin esperar la respuesta. El límite es por Vercel, que no acepta pedidos de más de 4,5 MB
+ */
+export const FOTO_EQUIPO = Object.freeze({
+  formatos: ['image/jpeg', 'image/png', 'image/webp'],
+  maxBytes: 4 * 1024 * 1024,
+})
+
+// Mensaje de error de la foto elegida, o '' si se puede enviar
+export function validarFotoEquipo(archivo) {
+  if (!FOTO_EQUIPO.formatos.includes(archivo.type)) return 'La foto tiene que ser JPG, PNG o WEBP.'
+  if (archivo.size > FOTO_EQUIPO.maxBytes) return 'La foto pesa más de 4 MB. Elegí una más liviana.'
+  return ''
 }

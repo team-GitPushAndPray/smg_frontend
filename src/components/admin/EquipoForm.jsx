@@ -1,10 +1,11 @@
-import { ChevronDown, CircleAlert, LoaderCircle, RotateCw } from 'lucide-react'
+import { ChevronDown, CircleAlert, ImageUp, LoaderCircle, RotateCw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useCategorias } from '../../hooks/useCategorias'
 import { useToast } from '../../hooks/useToast'
 import { getFechaCertificacionInput, validarFechaCertificacion } from '../../utils/certificacion'
-import { getErrorEquipo, TIPOS_EQUIPO } from '../../utils/equipos'
+import { FOTO_EQUIPO, getErrorEquipo, TIPOS_EQUIPO, validarFotoEquipo } from '../../utils/equipos'
+import EquipmentPhoto from '../public/EquipmentPhoto'
 import { Field } from './FormField'
 
 // Rango de año que acepta el back
@@ -140,12 +141,93 @@ function Seccion({ id, title, description, children }) {
 }
 
 /*
+ * Foto opcional del alta: se elige acá y se sube después de crear el equipo (el back la recibe aparte, con el id).
+ * Se valida al elegirla y se muestra una vista previa; sin foto, el ícono del tipo, como en el catálogo
+ */
+function FotoAlta({ foto, onChange, esAditamento, disabled }) {
+  const inputRef = useRef(null)
+  const [error, setError] = useState('')
+  // La vista previa es una URL local del archivo: se libera al cambiarlo o al salir de la pantalla
+  const [preview, setPreview] = useState(null)
+  const previewRef = useRef(null)
+
+  useEffect(() => () => previewRef.current && URL.revokeObjectURL(previewRef.current), [])
+
+  const cambiar = (archivo) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    previewRef.current = archivo ? URL.createObjectURL(archivo) : null
+    setPreview(previewRef.current)
+    onChange(archivo)
+  }
+
+  const elegirArchivo = (event) => {
+    const archivo = event.target.files?.[0]
+    // Se limpia para que elegir de nuevo el mismo archivo vuelva a disparar el cambio
+    event.target.value = ''
+    if (!archivo) return
+    const validacion = validarFotoEquipo(archivo)
+    setError(validacion)
+    if (!validacion) cambiar(archivo)
+  }
+
+  const quitar = () => {
+    setError('')
+    cambiar(null)
+  }
+
+  return (
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
+      <div className="aspect-4/3 w-full overflow-hidden rounded-control sm:max-w-sm">
+        <EquipmentPhoto
+          key={preview}
+          foto={preview}
+          nombre="Vista previa de la foto"
+          esAditamento={esAditamento}
+          className="size-full"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col items-start gap-3">
+        <p className={`text-sm ${textMuted}`}>JPG, PNG o WEBP, hasta 4 MB. También podés cargarla después.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled} className="btn-tonal">
+            <ImageUp size={18} strokeWidth={1.75} aria-hidden="true" />
+            {foto ? 'Cambiar foto' : 'Elegir foto'}
+          </button>
+          {foto && (
+            <button
+              type="button"
+              onClick={quitar}
+              disabled={disabled}
+              className="interactive inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 font-medium text-neutral-700 hover:bg-black/5 hover:text-black dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              Quitar
+            </button>
+          )}
+        </div>
+        <input ref={inputRef} type="file" accept={FOTO_EQUIPO.formatos.join(',')} hidden onChange={elegirArchivo} />
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-control bg-brand-600/10 px-3.5 py-3 text-sm text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
+          >
+            <CircleAlert size={18} strokeWidth={1.75} aria-hidden="true" className="mt-px shrink-0" />
+            <p>{error}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/*
  * Formulario de un equipo del módulo Máquinas, pensado para el alta y la edición. Con `equipo` arranca precargado,
  * el tipo no se puede cambiar, no muestra las horas de motor (el PATCH no las acepta: tienen su propia acción) y
  * la ubicación y la descripción ya cargadas no se pueden vaciar.
  * El vencimiento de la certificación está solo en la edición de máquinas: el POST del back no lo acepta.
  * Es opcional; vaciarlo lo borra.
- * Valida en el front y llama a `onSubmit(datos)` con los nombres del DTO; en un aditamento, sin campos de máquina.
+ * Valida en el front y llama a `onSubmit(datos, { foto })` con los nombres del DTO; en un aditamento, sin campos de
+ * máquina. `foto` es el archivo elegido en el alta, o null (en la edición siempre: la foto se cambia desde el detalle).
  * Si `onSubmit` termina sin salir de la pantalla (por ejemplo, no había cambios), el formulario vuelve a habilitarse.
  * Si falla: 409 se marca en el código interno, 400 muestra los mensajes del back arriba y el resto va a un aviso
  */
@@ -160,6 +242,7 @@ export default function EquipoForm({ equipo, submitLabel, cancelTo, onSubmit }) 
   const [fieldErrors, setFieldErrors] = useState({})
   const [formErrors, setFormErrors] = useState([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [foto, setFoto] = useState(null)
   const formRef = useRef(null)
   const alertRef = useRef(null)
   // Lo que se enfoca cuando el back rechaza el envío: espera al render que vuelve a habilitar los campos
@@ -203,7 +286,7 @@ export default function EquipoForm({ equipo, submitLabel, cancelTo, onSubmit }) 
 
     setIsSubmitting(true)
     try {
-      await onSubmit(getDatos(data, { conHoras, conCertificacion }))
+      await onSubmit(getDatos(data, { conHoras, conCertificacion }), { foto })
       setIsSubmitting(false)
     } catch (error) {
       setIsSubmitting(false)
@@ -474,6 +557,12 @@ export default function EquipoForm({ equipo, submitLabel, cancelTo, onSubmit }) 
               </Field>
             )}
           </div>
+        </Seccion>
+      )}
+
+      {!isEdit && (
+        <Seccion id="equipo-foto" title="Foto (opcional)" description="Es la que se ve en el catálogo.">
+          <FotoAlta foto={foto} onChange={setFoto} esAditamento={!esMaquina} disabled={isSubmitting} />
         </Seccion>
       )}
 

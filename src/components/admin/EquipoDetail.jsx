@@ -12,6 +12,7 @@ import { getCertificacion } from '../../utils/certificacion'
 import AvisoDadoDeBaja from './AvisoDadoDeBaja'
 import CertificacionBadge from './CertificacionBadge'
 import EquipoActionsMenu from './EquipoActionsMenu'
+import EquipoFoto from './EquipoFoto'
 import EstadoEquipoBadge from './EstadoEquipoBadge'
 import PermissionBadge from './PermissionBadge'
 
@@ -73,14 +74,25 @@ function Seccion({ id, title, children }) {
 }
 
 /*
- * Detalle de un equipo del panel: encabezado, datos generales y, si es una máquina, sus datos de máquina.
+ * Detalle de un equipo del panel: encabezado, foto, datos generales y, si es una máquina, sus datos de máquina.
  * Junto a "Editar" va un ⋯ con las acciones que abren un modal (llegan como callbacks, igual que en el inventario).
  * "Ver historial" y "Ver QR" los tienen todos, con o sin edición, porque son de solo lectura.
  * Un equipo dado de baja (`activo: false`) se sigue mostrando, porque se conserva por su historial, pero con un aviso
  * y sin acciones salvo "Ver historial"; tampoco el QR: el checklist de campo no abre equipos dados de baja.
- * Sin edición en el módulo (por ejemplo, taller) se ve todo, de solo lectura
+ * Sin edición en el módulo (por ejemplo, taller) se ve todo, de solo lectura.
+ * La foto se sube o se cambia desde su bloque: `onFotoSubida(equipo)` recibe el equipo actualizado y
+ * `onDesactualizado()` lo vuelve a pedir si el back avisa que cambió (se dio de baja o ya no existe)
  */
-export default function EquipoDetail({ equipo, canEdit, onVerQr, onActualizarHoras, onCambiarEstado, onDarDeBaja }) {
+export default function EquipoDetail({
+  equipo,
+  canEdit,
+  onVerQr,
+  onActualizarHoras,
+  onCambiarEstado,
+  onDarDeBaja,
+  onFotoSubida,
+  onDesactualizado,
+}) {
   const dadoDeBaja = equipo.activo === false
   const esMaquina = equipo.tipo === 'maquina'
   const marcaModelo = [equipo.marca, equipo.modelo].filter(Boolean).join(' ')
@@ -133,6 +145,13 @@ export default function EquipoDetail({ equipo, canEdit, onVerQr, onActualizarHor
       </header>
 
       {dadoDeBaja && <AvisoDadoDeBaja description="Se conserva por su historial: se puede consultar, pero no editar." />}
+
+      <EquipoFoto
+        equipo={equipo}
+        canEdit={showEdicion}
+        onSubida={onFotoSubida}
+        onDesactualizado={onDesactualizado}
+      />
 
       <Seccion id="datos-generales" title="Datos generales">
         <Dato label="Código interno" value={equipo.codigoInterno} />
@@ -188,6 +207,10 @@ export function EquipoDetailSkeleton() {
         <span className={`h-4 w-32 ${skeletonBar}`} />
         <span className={`h-9 w-64 max-w-full ${skeletonBar}`} />
         <span className={`h-5 w-48 ${skeletonBar}`} />
+      </div>
+      <div className={sectionClass}>
+        <span className={`h-6 w-24 ${skeletonBar}`} />
+        <span className={`aspect-4/3 w-full sm:max-w-sm ${skeletonBar}`} />
       </div>
       <SkeletonSeccion count={8} />
       <SkeletonSeccion count={6} />

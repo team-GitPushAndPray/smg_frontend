@@ -17,6 +17,7 @@ import VencimientoTag from './VencimientoTag'
 
 /** @import { ReactNode } from 'react' */
 /** @import { AlquilerDetalle } from '../../types/alquileres' */
+/** @import { ComprobanteTarjeta } from './AlquilerEquipoCard' */
 
 const skeletonBar = 'animate-pulse rounded-control bg-black/5 dark:bg-white/10'
 const sectionClass = 'glass flex flex-col gap-5 p-6 sm:p-8'
@@ -133,10 +134,17 @@ function AvisoAnulado({ motivo }) {
  * los datos (cliente con enlace a su detalle, fechas, ubicación, contacto en obra, alta y observaciones) y una tarjeta
  * por equipo con su entrega y su devolución.
  * `acciones` son los botones del encabezado (prorrogar, cambiar ubicación, anular): llegan armados desde la página.
- * `hoy` es la fecha contra la que se calcula el vencimiento
- * @param {{ alquiler: AlquilerDetalle, puedeEditar: boolean, hoy: Date, acciones?: ReactNode }} props
+ * `hoy` es la fecha contra la que se calcula el vencimiento. `comprobante` habilita en cada tarjeta exportar en PDF el
+ * comprobante de entrega o devolución (null si el usuario no puede)
+ * @param {{
+ *   alquiler: AlquilerDetalle,
+ *   puedeEditar: boolean,
+ *   hoy: Date,
+ *   acciones?: ReactNode,
+ *   comprobante?: ComprobanteTarjeta | null,
+ * }} props
  */
-export default function AlquilerDetail({ alquiler, puedeEditar, hoy, acciones = null }) {
+export default function AlquilerDetail({ alquiler, puedeEditar, hoy, acciones = null, comprobante = null }) {
   const equipos = alquiler.equipos ?? []
   const { entregados, devueltos, total } = contarChecklistsEquipos(equipos)
   const cliente = alquiler.cliente
@@ -215,6 +223,7 @@ export default function AlquilerDetail({ alquiler, puedeEditar, hoy, acciones = 
                 estado={alquiler.estado}
                 equipo={equipo}
                 puedeEditar={puedeEditar}
+                comprobante={comprobante}
               />
             ))}
           </ul>
