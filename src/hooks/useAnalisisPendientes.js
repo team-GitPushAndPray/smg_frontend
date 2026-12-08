@@ -8,10 +8,12 @@ import {
 import { useToast } from './useToast'
 
 /*
- * Pausa entre un análisis y el siguiente. El plan gratuito de la IA admite 5 consultas por minuto (una cada 12 s):
- * 13 s deja margen. Se cuenta desde que llega la respuesta del anterior
+ * Pausa entre un análisis y el siguiente. Claude limita las consultas y los tokens por minuto de la cuenta
+ * (Console → Settings → Limits). El lote va de a una y cada análisis ya tarda unos segundos: con 2 s de pausa quedan
+ * menos de 10 consultas por minuto, lejos de un límite de 50. Se cuenta desde que llega la respuesta del anterior.
+ * TODO: confirmar con los límites de la cuenta
  */
-export const PAUSA_ANALISIS_MS = 13000
+export const PAUSA_ANALISIS_MS = 2000
 
 const INACTIVO = Object.freeze({ fase: 'inactivo', actual: 0, total: 0 })
 
