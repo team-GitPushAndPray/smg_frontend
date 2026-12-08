@@ -179,6 +179,14 @@ export function contar(cantidad, { one, other }) {
   return `${cantidad} ${cantidad === 1 ? one : other}`
 }
 
+const ITEMS_ANORMALES = { one: 'ítem anormal', other: 'ítems anormales' }
+
+// Resultado de un checklist en papel, por sus respuestas: "2 ítems anormales" o "Sin anormales"
+export function describirAnormales(respuestas) {
+  const anormales = respuestas.filter((respuesta) => respuesta.estado === 'ANORMAL').length
+  return anormales > 0 ? contar(anormales, ITEMS_ANORMALES) : 'Sin anormales'
+}
+
 /*
  * Fecha del filtro tal cual la manda un <input type="date"> y la espera el back: YYYY-MM-DD de un día que existe.
  * Un año menor a 1900 es uno a medio tipear ("0020-…"), no una fecha

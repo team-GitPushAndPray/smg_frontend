@@ -181,6 +181,46 @@ export function getAccionesEquipo(equipo, { estado, puedeEditar }) {
   }
 }
 
+// ── Comprobante de entrega / devolución ──────────────────────────────────────
+
+// Campo del equipo (en el detalle) con el checklist hecho de cada etapa
+export const CAMPO_CHECKLIST_ALQUILER = Object.freeze({
+  ENTREGA: 'entrega',
+  DEVOLUCION: 'devolucion',
+})
+
+/**
+ * Qué comprobante se está preparando, para marcar su botón: "<equipoId>:ENTREGA", "<equipoId>:ENTREGA+DEVOLUCION"
+ * @param {number | string} equipoId
+ * @param {TipoChecklistAlquiler[]} tipos
+ */
+export function claveComprobante(equipoId, tipos) {
+  return `${equipoId}:${tipos.join('+')}`
+}
+
+/**
+ * Título del comprobante según las etapas que lleva: "Comprobante de entrega", "… de devolución" o "… de entrega y
+ * devolución". También es el comienzo del nombre del PDF
+ * @param {TipoChecklistAlquiler[]} tipos
+ */
+export function tituloComprobante(tipos) {
+  const etapas = tipos.map((tipo) => TIPOS_CHECKLIST_ALQUILER[tipo]?.toLowerCase() ?? tipo)
+  return `Comprobante de ${etapas.join(' y ')}`
+}
+
+/**
+ * Horas de motor que usó la máquina durante el alquiler: las de la devolución menos las de la entrega. null si falta
+ * alguna o si la resta da negativa (una carga mal hecha): en ese caso no se informa un uso que no es real
+ * @param {number | null | undefined} entrega
+ * @param {number | null | undefined} devolucion
+ * @returns {number | null}
+ */
+export function horasDeUso(entrega, devolucion) {
+  if (entrega == null || devolucion == null) return null
+  const uso = Number(devolucion) - Number(entrega)
+  return Number.isFinite(uso) && uso >= 0 ? uso : null
+}
+
 // ── Checklist de entrega / devolución ────────────────────────────────────────
 
 /**
