@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ESTADOS_ITEM } from '../../utils/checklists'
 import {
-  contar,
+  describirAnormales,
   formatFechaChecklist,
   formatHorasChecklist,
   getTipoChecklist,
@@ -12,8 +12,6 @@ import EncabezadoImpresion from './EncabezadoImpresion'
 
 // Lugar de cada foto: alto fijo para que entren dos filas por hoja; la foto se ve entera, sin recortar
 const marcoFoto = 'h-[8cm] w-full rounded-control border border-neutral-300 bg-neutral-100'
-
-const ANORMALES = { one: 'ítem anormal', other: 'ítems anormales' }
 
 // En papel el estado se lee por el símbolo y el texto (puede salir en blanco y negro); el color solo acompaña
 const ESTADO_IMPRESION = Object.freeze({
@@ -42,41 +40,20 @@ function Dato({ label, value }) {
 }
 
 /*
- * Checklist para imprimir o guardar como PDF (lo que se le muestra al cliente en una entrega o devolución):
- * encabezado del equipo, datos del checklist, observaciones generales, todas las respuestas en el orden de la
- * plantilla (las anormales resaltadas, con su observación) y las fotos, dos por fila. Va dentro de HojaImpresion,
- * que espera a que carguen las fotos antes de abrir el diálogo
+ * Cuerpo de un checklist en papel: observaciones generales, todas las respuestas en el orden de la plantilla (las
+ * anormales resaltadas, con su observación) y las fotos, dos por fila. Lo usan esta hoja y el comprobante de entrega
+ * o devolución de un alquiler (ComprobanteAlquiler). `titulo` es el nivel de los títulos de sus bloques: h3 cuando
+ * el checklist va dentro de una sección que ya tiene su h2
  */
-export default function InformeChecklistDetalle({ checklist, equipo, emitido }) {
-  const esMaquina = equipo.tipo === 'maquina'
-  const momento = formatFechaChecklist(checklist.fecha)
-  const anormales = checklist.respuestas.filter((respuesta) => respuesta.estado === 'ANORMAL').length
+export function ContenidoChecklist({ checklist, titulo: Titulo = 'h2' }) {
   const totalFotos = checklist.fotos.length
   const [fallidas, setFallidas] = useState(() => new Set())
   const marcarFallida = (clave) => setFallidas((actuales) => new Set(actuales).add(clave))
 
   return (
     <>
-      <EncabezadoImpresion
-        titulo={`Checklist · ${getTipoChecklist(checklist.tipo).label}`}
-        equipo={equipo}
-        emitido={emitido}
-      />
-
-      <dl className={`grid gap-4 ${esMaquina ? 'grid-cols-4' : 'grid-cols-3'}`}>
-        <Dato label="Fecha y hora" value={momento ? `${momento.fecha} · ${momento.hora}` : null} />
-        {esMaquina && (
-          <Dato
-            label="Horas motor"
-            value={checklist.horasMotor != null ? formatHorasChecklist(checklist.horasMotor, esMaquina) : null}
-          />
-        )}
-        <Dato label="Responsable" value={checklist.responsable} />
-        <Dato label="Resultado" value={anormales > 0 ? contar(anormales, ANORMALES) : 'Sin anormales'} />
-      </dl>
-
       <section className="flex flex-col gap-1.5">
-        <h2 className="impresion-titulo">Observaciones generales</h2>
+        <Titulo className="impresion-titulo">Observaciones generales</Titulo>
         <p
           className={`leading-relaxed break-words whitespace-pre-line ${checklist.observaciones ? '' : 'text-neutral-700'}`}
         >
@@ -86,7 +63,7 @@ export default function InformeChecklistDetalle({ checklist, equipo, emitido }) 
 
       {checklist.respuestas.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="impresion-titulo">Ítems revisados</h2>
+          <Titulo className="impresion-titulo">Ítems revisados</Titulo>
           <table className="impresion-tabla">
             <thead>
               <tr>
@@ -120,9 +97,9 @@ export default function InformeChecklistDetalle({ checklist, equipo, emitido }) 
 
       {totalFotos > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="impresion-titulo">
+          <Titulo className="impresion-titulo">
             Fotos <span className="font-normal text-neutral-700 tabular-nums">{totalFotos}</span>
-          </h2>
+          </Titulo>
           <ul className="grid grid-cols-2 gap-3">
             {checklist.fotos.map((foto, index) => {
               const clave = foto.id ?? foto.url
@@ -148,6 +125,39 @@ export default function InformeChecklistDetalle({ checklist, equipo, emitido }) 
           </ul>
         </section>
       )}
+    </>
+  )
+}
+
+/*
+ * Checklist para imprimir o guardar como PDF: encabezado del equipo, datos del checklist y su contenido completo
+ * (ContenidoChecklist). Va dentro de HojaImpresion, que espera a que carguen las fotos antes de abrir el diálogo
+ */
+export default function InformeChecklistDetalle({ checklist, equipo, emitido }) {
+  const esMaquina = equipo.tipo === 'maquina'
+  const momento = formatFechaChecklist(checklist.fecha)
+
+  return (
+    <>
+      <EncabezadoImpresion
+        titulo={`Checklist · ${getTipoChecklist(checklist.tipo).label}`}
+        equipo={equipo}
+        emitido={emitido}
+      />
+
+      <dl className={`grid gap-4 ${esMaquina ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <Dato label="Fecha y hora" value={momento ? `${momento.fecha} · ${momento.hora}` : null} />
+        {esMaquina && (
+          <Dato
+            label="Horas motor"
+            value={checklist.horasMotor != null ? formatHorasChecklist(checklist.horasMotor, esMaquina) : null}
+          />
+        )}
+        <Dato label="Responsable" value={checklist.responsable} />
+        <Dato label="Resultado" value={describirAnormales(checklist.respuestas)} />
+      </dl>
+
+      <ContenidoChecklist checklist={checklist} />
     </>
   )
 }
